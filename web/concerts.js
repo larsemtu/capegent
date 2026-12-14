@@ -1,43 +1,65 @@
-// Live Radar and watchlists — manually curated from LAR-24.
-// The big concerts come automatically from whatsonincapetown; this is the
-// supplement: real live music (choirs, orchestras, jazz) the aggregators
-// miss. Updated via Linear + 'ask Claude'.
+// Live Radar and watchlists — manually curated (LAR-24 criteria: real live
+// performance — bands, choirs, orchestras, jazz, African music — over DJ
+// nights). The big touring concerts come automatically from whatsonincapetown;
+// this is the supplement. Updated via Linear + 'ask Claude'.
+// Last refresh: 2026-12-14 — Kirstenbosch, CPO (Webtickets), Maynardville 2027,
+// Symphony Choir, CTIJF 2027 and Klopse carnival listings.
 const LIVE_RADAR = [
-  { start: '2026-08-18', title: 'Stabat Mater – Karl Jenkins', venue: 'Cape Town City Hall', pri: 'High', note: 'Choir + Windworx + symphonic winds' },
-  { start: '2026-08-22', title: 'Mandisi Dyantyis – Symphonic Celebration', venue: 'Artscape Opera House', pri: 'MUST', note: 'Live band + Cape Town Philharmonic' },
-  { start: '2026-08-29', title: 'Wayne Bosch & Friends – Homecoming', venue: 'Artscape', pri: 'High', note: 'CT guitarist, original jazz, live band' },
-  { start: '2026-08-30', title: 'BOO! + Nomadic Orchestra', venue: 'Brass Bell, Kalk Bay', pri: 'MUST', note: 'Live brass, Balkan, jazz, rock, hip-hop' },
-  { start: '2026-08-30', title: 'City Praise – Cape Town Gospel Choir', venue: 'Cape Town City Hall', pri: 'High', note: 'Choir + band + full symphony orchestra' },
-  { start: '2026-09-05', title: 'Youth Classical Concert', venue: 'Artscape', pri: 'Medium', note: 'CT Philharmonic + young classical talent' },
-  { start: '2026-09-08', title: 'IMMERSION', venue: 'Cape Town City Hall', pri: 'High', note: '7 sound artists, 150+ acoustic instruments' },
-  { start: '2026-09-11', title: 'Cape Town Jazzathon – 30 years', venue: 'Artscape', pri: 'MUST', note: 'Multi-genre jazz festival, several dates' },
-  { start: '2026-09-17', title: 'Reuben T. Caluza – The B-Side', venue: 'Artscape', pri: 'Medium', note: 'Cine-concert with ensemble (17–19th)' },
-  { start: '2026-09-18', title: 'WOMAD – Korean Culture Concert', venue: 'Artscape', pri: 'High', note: 'Gugak + Samulnori + amapiano elements' },
-  { start: '2026-09-19', title: 'WOMAD – New Generations + Peace Concert', venue: 'Artscape', pri: 'High', note: 'World music, two concerts same day' },
-  { start: '2026-09-20', title: 'WOMAD – Buena Vista Social Club 30 Years', venue: 'Artscape', pri: 'MUST', note: 'Afro-Cuban live' },
-  { start: '2026-10-03', title: 'Toyota Stellenbosch Woordfees', venue: 'Stellenbosch', pri: 'MUST', note: '444+ programme items (3–11 Oct): jazz, Vusi Mahlasela, Jeremy Loops, choirs' },
-  { start: '2026-10-06', title: 'Stellenbosch University Choir – 90 years', venue: 'Endler, Stellenbosch', pri: 'MUST', note: '6/7/11 Oct, several concerts' },
-  { start: '2026-10-09', title: 'Cape Town Chamber Choir – Met woord en lied', venue: 'Fismer, Stellenbosch', pri: 'High', note: 'Afrikaans a cappella' },
-  { start: '2026-10-18', title: 'Cape Town Camerata – A Cappella', venue: 'Endler, Stellenbosch', pri: 'High', note: 'Folk, African, Renaissance, modern' },
-  { start: '2026-11-13', title: 'Swing With The King', venue: 'Artscape', pri: 'High', note: 'Gospel jazz + big band + Cape Ghoema (13–14th)' },
-  { start: '2026-11-24', title: 'From Hanover Street – 60 Years', venue: 'Artscape', pri: 'Medium', note: 'Heritage concert (24–29th)' },
+  // December
+  { start: '2026-12-16', title: 'A Galaxy of Sound – The Music of John Williams', venue: 'Cape Town City Hall', pri: 'High', note: 'Cape Town Philharmonic plays John Williams film scores · 19:30' },
+  { start: '2026-12-16', title: 'Klopse carnival opens – Voorsmaakie', venue: 'Athlone Stadium', pri: 'Medium', note: 'First minstrel competition day · banjo, ghoema, brass troupes · permits were pending, confirm' },
+  { start: '2026-12-18', title: 'Symphony Choir – The Christmas Story', venue: 'Cape Town City Hall', pri: 'High', note: 'Choir + guest soprano: Rutter and Christmas choral works · Fri 19:00, also Sat 19th 15:00' },
+  { start: '2026-12-27', title: 'Lira', venue: 'Kirstenbosch', pri: 'High', note: 'SA soul/Afro-pop with live band · Sunday sunset concert 17:15' },
+  { start: '2026-12-31', title: 'NYE: Matthew Mole + Congo Cowboys', venue: 'Kirstenbosch', pri: 'High', note: 'New Year\'s Eve in the gardens · 20:30–midnight' },
+
+  // January
+  { start: '2027-01-02', title: 'Tweede Nuwe Jaar – Kaapse Klopse parade', venue: 'Somerset Road, Green Point', pri: 'MUST', note: 'Cape Town\'s minstrel street parade through Green Point · permits were pending, confirm date' },
+  { start: '2027-01-02', title: 'WAV. Festival', venue: 'Green Point Track', pri: 'High', note: 'Ty Dolla $ign, Mafikizolo, KWN + more · same day as the Klopse parade' },
+  { start: '2027-01-03', title: 'Simphiwe Dana + Selaelo Selota', venue: 'Kirstenbosch', pri: 'MUST', note: 'Afro-soul/jazz voice + jazz guitarist · 17:15' },
+  { start: '2027-01-14', title: 'CPO Resonance Summer Festival – FOM Gala', venue: 'Cape Town City Hall', pri: 'Medium', note: 'Opens the orchestra\'s summer festival · 19:30' },
+  { start: '2027-01-17', title: 'CPO Resonance – Ode to Joy', venue: 'Cape Town City Hall', pri: 'High', note: 'Summer festival, Sunday 16:00' },
+  { start: '2027-01-19', title: 'Jazz in the Park', venue: 'Maynardville, Wynberg', pri: 'High', note: 'Open-air jazz evening in the park' },
+  { start: '2027-01-21', title: 'CPO Resonance – Baroque Brilliance', venue: 'Cape Town City Hall', pri: 'Medium', note: 'Summer festival · 19:30' },
+  { start: '2027-01-22', title: 'Cape Town Philharmonic at Maynardville', venue: 'Maynardville, Wynberg', pri: 'High', note: 'Open-air orchestra, 22–23 Jan · programme TBA' },
+  { start: '2027-01-24', title: 'Just Jinjer + GoodLuck', venue: 'Kirstenbosch', pri: 'Medium', note: 'SA rock + live electronic band · 17:15' },
+  { start: '2027-01-28', title: 'CPO Resonance – Opera Gala', venue: 'Cape Town City Hall', pri: 'Medium', note: 'Summer festival · 19:30' },
+  { start: '2027-01-31', title: 'Broadway at Kirstenbosch – Jessica Vosk + CPO', venue: 'Kirstenbosch', pri: 'Medium', note: 'Broadway star with full orchestra · 17:30' },
+
+  // February
+  { start: '2027-02-14', title: 'Sunset Serenades', venue: 'Maynardville, Wynberg', pri: 'Medium', note: 'Open-air music evening · also 21 Feb' },
+  { start: '2027-02-21', title: 'Mango Groove', venue: 'Kirstenbosch', pri: 'MUST', note: 'SA legends, kwela/marabi pop with a big live band · 17:15' },
+  { start: '2027-02-28', title: 'The Parlotones', venue: 'Kirstenbosch', pri: 'Medium', note: 'SA rock · 17:15' },
+
+  // March — Cape Town International Jazz Festival month (4–26 Mar)
+  { start: '2027-03-07', title: 'Rachmaninoff\'s Third – CPO + Emanuil Ivanov', venue: 'Kirstenbosch', pri: 'High', note: 'Piano concerto outdoors, with the CT International Piano Competition · 17:15' },
+  { start: '2027-03-07', title: 'Cape Town Opera – Vienna in the Park', venue: 'Maynardville, Wynberg', pri: 'Medium', note: 'Open-air opera/operetta · also 14 Mar' },
+  { start: '2027-03-12', title: 'CTIJF Homecoming weekend', venue: 'City venues', pri: 'MUST', note: '12–13 Mar · first flagship weekend of the jazz-festival month' },
+  { start: '2027-03-14', title: 'CTIJF free community concert', venue: 'Guga S\'thebe, Langa', pri: 'High', note: 'Free · part of the jazz-festival month' },
+  { start: '2027-03-14', title: 'Goldfish', venue: 'Kirstenbosch', pri: 'Medium', note: 'Live electronic duo (sax, bass, decks) · 17:30' },
+  { start: '2027-03-17', title: 'CTIJF free community concert', venue: 'Greenmarket Square', pri: 'High', note: 'Free, in the city centre' },
+  { start: '2027-03-19', title: 'Cape Town International Jazz Festival – main weekend', venue: 'Company\'s Garden, Greenmarket Sq, St George\'s Cathedral', pri: 'MUST', note: '19–21 Mar · first acts: Simphiwe Dana, Mahotella Queens, The Joy, Ballaké Sissoko, Mohini Dey · tickets on Quicket' },
+  { start: '2027-03-21', title: 'Jeremy Loops', venue: 'Kirstenbosch', pri: 'Medium', note: 'Live-looping folk-pop · clashes with CTIJF Sunday' },
 ];
 
 const CONCERT_NOTES = `
-<h4>🇿🇦 Joburg — weekend-trip candidates</h4>
-<p>12 Dec: J. Cole "The Fall Off" @ FNB Stadium (only Africa stop) ·
-13 Dec: Limp Bizkit @ FNB Stadium · 9 Jan 2027: Tyla @ Expo Centre Nasrec</p>
-<h4>📅 Annual — likely, not yet announced</h4>
-<p>Milk + Cookies (Jan, Kenilworth Racecourse) · ULTRA South Africa (April,
-The Ostrich) · Calabash (Feb, DHL Stadium) · Cape Town Jazz Week (March) ·
-Jerk x Jollof NYE takeover</p>
 <h4>🎷 Cape Town Int. Jazz Festival — March 2027</h4>
-<p><strong>MUST.</strong> Lineup announced Nov/Dec 2026 — month-long
-celebration with two flagship weekends. 2026 had Jacob Collier, Yussef Dayes,
-Abdullah Ibrahim and more. Buy tickets early if big names land.</p>
+<p><strong>MUST.</strong> Now a month across the city (4–26 Mar): Homecoming
+weekend 12–13 Mar, main weekend 19–21 Mar in the Company's Garden,
+Greenmarket Square and St George's Cathedral (no longer at the CTICC), plus
+free community concerts. 22 South African + 16 international acts; more
+names still to come. Buy early if big names land — Quicket.</p>
+<h4>🇿🇦 Joburg — weekend-trip candidates</h4>
+<p>9 Jan: Tyla @ Expo Centre Nasrec (Cape Town show 4 Jan) ·
+6 Feb: KALEO @ Marks Park (Cape Town 4 Feb) ·
+31 Jan: Milk + Cookies Joburg, reportedly with Olivia Dean (unconfirmed)</p>
+<h4>📅 Summer seasons to keep an eye on</h4>
+<p>Kirstenbosch Sunday concerts run to 28 Mar (Chef'Special + Neon Dreams
+close it) · Maynardville open-air season 13 Jan–14 Mar · Oude Libertas
+amphitheatre (Stellenbosch) — 2026/27 programme not published yet ·
+fabric Cape Town 16 Jan at the Castle of Good Hope (DJs, not live) ·
+Calabash and ULTRA SA — no 2027 dates found yet.</p>
 <h4>👀 Watchlist</h4>
-<p>Lizwi Choir (Makhaza/Khayelitsha) · Major Voices (isicathamiya male choir) ·
-Cape Malay Choir Board (ghoema) — published once dates are verified.
-Afrobeats bookings (the Wizkid/Burna/Asake segment) usually land in the
-Nov–Dec window, announced 6–10 weeks ahead via AFROTRAX/PLAYY, Jerk x Jollof,
-In The City and Milk + Cookies.</p>`;
+<p>Lizwi Choir (Khayelitsha; lizwichoir.com) and Major Voices (isicathamiya
+male choir) — no dates announced; Major Voices have busked at the V&A
+Waterfront. Klopse/Cape Malay choir season: carnival competitions at
+Athlone Stadium 9 and 16 Jan after the 2 Jan parade.</p>`;
