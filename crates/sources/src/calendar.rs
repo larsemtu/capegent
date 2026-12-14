@@ -67,7 +67,7 @@ pub fn parse_ics(body: &str) -> Vec<(NaiveDateTime, CalendarEvent)> {
             let mut rrule_raw: Option<String> = None;
             for prop in &event.properties {
                 match prop.name.as_str() {
-                    "SUMMARY" => title = prop.value.clone().unwrap_or_default(),
+                    "SUMMARY" => title = unescape_text(prop.value.as_deref().unwrap_or_default()),
                     "DTSTART" => dtstart_raw = prop.value.clone(),
                     "DTEND" => dtend_raw = prop.value.clone(),
                     "RRULE" => rrule_raw = prop.value.clone(),
@@ -159,6 +159,25 @@ fn expand_rrule(
         .collect())
 }
 
+/// RFC 5545 TEXT-escaping (`\,` `\;` `\n` `\\`) — ical-craten dekoder ikke,
+/// så «knyt posene\, bøtta …» viste skråstreken på tavlen.
+fn unescape_text(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n' | 'N') => out.push(' '),
+            Some(other) => out.push(other),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
 /// Håndterer de tre vanlige DTSTART-formene fra Google Calendar:
 /// "20260810" (heldag), "20260810T120000Z" (UTC), "20260810T120000" (lokal/TZID).
 fn parse_dtstart(value: &str) -> Option<(NaiveDateTime, bool)> {
@@ -198,6 +217,15 @@ mod tests {
             events.len()
         );
         assert!(events.iter().all(|(_, e)| e.title == "Ukesmøte"));
+    }
+
+    #[test]
+    fn ical_escaping_dekodes() {
+        assert_eq!(
+            unescape_text(r"Søppel i morgen: knyt posene\, bøtta blir inne\; ok\\ja"),
+            r"Søppel i morgen: knyt posene, bøtta blir inne; ok\ja"
+        );
+        assert_eq!(unescape_text(r"linje1\nlinje2"), "linje1 linje2");
     }
 
     #[test]

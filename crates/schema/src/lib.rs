@@ -15,6 +15,9 @@ pub enum Category {
     Event,
     Sports,
     Infrastructure,
+    /// Ukjente kategorier fra Claude (`health`, `agriculture` …) havner her
+    /// i stedet for å felle hele batchen på parse — skjedde sep/okt 2026.
+    #[serde(other)]
     Other,
 }
 
@@ -327,4 +330,20 @@ pub struct DashboardData {
     pub concerts: Vec<Concert>,
     #[serde(default)]
     pub currency: Option<Currency>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ukjent_kategori_blir_other() {
+        let c: Category = serde_json::from_str("\"health\"").unwrap();
+        assert_eq!(c, Category::Other);
+        let c: Category = serde_json::from_str("\"crime\"").unwrap();
+        assert_eq!(c, Category::Crime);
+        // Claude-skjemaet skal fortsatt liste alle kategoriene som enum
+        let schema = serde_json::to_string(&schemars::schema_for!(Category)).unwrap();
+        assert!(schema.contains("\"crime\"") && schema.contains("\"other\""), "{schema}");
+    }
 }

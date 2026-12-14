@@ -677,6 +677,9 @@ function newsModal(i) {
 
 /* ---------- Events / kalender / todos ---------- */
 function renderEvents(events) {
+  // Frosne data (stoppet innsamling) skal ikke vise passerte events
+  const cutoff = Date.now() - 12 * 3600000;
+  events = events.filter(e => new Date(e.start).getTime() >= cutoff);
   const fmtWhen = e => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: TZ })
     .format(new Date(e.start));
   const relColor = r => r >= 5 ? 'var(--r-good)' : r >= 4 ? 'var(--r-fair)' : 'var(--border)';
@@ -1022,9 +1025,12 @@ function renderSunUv(w) {
 function render(data) {
   D = data;
   const upd = document.getElementById('updated');
-  upd.textContent = 'Updated ' + relTime(data.generated_at);
-  upd.classList.toggle('stale',
-    Date.now() - new Date(data.generated_at).getTime() > 90 * 60000);
+  // GitHub struper */30-cronen til ~hver 4.-5. time, så 90 min ga evig
+  // «stale» — og ingen la merke til at innsamlingen sto i 6 uker (okt 2026)
+  const ageMin = (Date.now() - new Date(data.generated_at).getTime()) / 60000;
+  upd.textContent = (ageMin > 24 * 60 ? '⚠ Data collection stopped · updated ' : 'Updated ')
+    + relTime(data.generated_at);
+  upd.classList.toggle('stale', ageMin > 6 * 60);
 
   if (data.weather) { renderWeather(data.weather); renderSunUv(data.weather); }
   if (data.surf?.length) renderSurf(data.surf);

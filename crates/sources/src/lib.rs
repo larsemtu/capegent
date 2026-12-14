@@ -63,6 +63,27 @@ pub fn strip_html(input: &str) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// GET med retry på 429/5xx. GitHub-runnere deler IP-er, så Open-Meteos
+/// per-IP-grense (minuttkvote) slår til sporadisk selv om vi bare gjør ~15
+/// kall — backoff opp mot ett minutt dekker minuttgrensen.
+pub async fn get_with_retry(client: &reqwest::Client, url: &str) -> Result<reqwest::Response> {
+    const DELAYS: [u64; 3] = [3, 15, 45];
+    let mut attempt = 0;
+    loop {
+        let resp = client.get(url).send().await?;
+        let status = resp.status();
+        let retryable = status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error();
+        match DELAYS.get(attempt) {
+            Some(&secs) if retryable => {
+                tracing::info!(%status, secs, "retry etter backoff: {url}");
+                tokio::time::sleep(std::time::Duration::from_secs(secs)).await;
+                attempt += 1;
+            }
+            _ => return Ok(resp.error_for_status()?),
+        }
+    }
+}
+
 /// Miljøvariabel som er satt OG ikke-tom. `.env`-maler og Actions-secrets
 /// uten verdi gir tom streng, som skal bety «ikke konfigurert».
 pub fn env_nonempty(key: &str) -> Option<String> {

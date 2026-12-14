@@ -54,7 +54,7 @@ async fn fetch_supplement(client: &reqwest::Client) -> Result<OmSupplement> {
          &daily=sunrise,sunset\
          &timezone=Africa%2FJohannesburg&forecast_days=3"
     );
-    let resp: OmResp = client.get(&url).send().await?.error_for_status()?.json().await?;
+    let resp: OmResp = crate::get_with_retry(client, &url).await?.json().await?;
     let today = resp
         .daily
         .sunrise

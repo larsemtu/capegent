@@ -19,7 +19,8 @@ struct AreaStatus {
     stage_updated: Option<String>,
 }
 
-/// EskomSePush-status for Cape Town. Returnerer Ok(None) uten token,
+/// EskomSePush-status for Cape Town (API 3.1 — v2.0 ble pensjonert høsten 2026;
+/// samme responsform, kvote leses fra x-ratelimit-*-headere). Returnerer Ok(None) uten token,
 /// slik at lokal kjøring fungerer uten oppsett.
 /// Gratis-kvoten er 50 kall/døgn. Load shedding har vært suspendert siden
 /// april 2025, så i fredstid sjekkes det bare hver 6. time — men står
@@ -40,7 +41,7 @@ pub async fn fetch(client: &reqwest::Client, active: bool) -> Result<Option<Load
         return Ok(None);
     }
     let resp: StatusResp = client
-        .get("https://developer.sepush.co.za/business/2.0/status")
+        .get("https://developer.sepush.co.za/business/3.1/status")
         .header("token", token)
         .send()
         .await

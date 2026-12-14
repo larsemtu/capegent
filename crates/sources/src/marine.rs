@@ -175,23 +175,17 @@ pub async fn fetch_spot(client: &reqwest::Client, spot: &SpotDef) -> Result<Surf
 
     let (marine, wind) = tokio::try_join!(
         async {
-            client
-                .get(&marine_url)
-                .send()
+            crate::get_with_retry(client, &marine_url)
                 .await
                 .with_context(|| format!("GET marine {}", spot.name))?
-                .error_for_status()?
                 .json::<MarineResp>()
                 .await
                 .with_context(|| format!("parse marine {}", spot.name))
         },
         async {
-            client
-                .get(&wind_url)
-                .send()
+            crate::get_with_retry(client, &wind_url)
                 .await
                 .with_context(|| format!("GET vind {}", spot.name))?
-                .error_for_status()?
                 .json::<WindResp>()
                 .await
                 .with_context(|| format!("parse vind {}", spot.name))

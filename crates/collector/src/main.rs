@@ -18,7 +18,8 @@ const FEEDS: &[(&str, &str)] = &[
     // EWN droppet RSS ved siste redesign — derfor ikke med (verifisert 2026-08)
     ("groundup", "https://www.groundup.org.za/sitenews/rss/"),
     ("dailymaverick", "https://www.dailymaverick.co.za/dmrss/"),
-    ("iol", "https://rss.iol.io/iol/news/south-africa/western-cape"),
+    // rss.iol.io ga 410 Gone fra 2026-10-13 — nå 301 til iol.co.za
+    ("iol", "https://iol.co.za/rss/iol/news/south-africa/western-cape/"),
 ];
 
 const MAX_NEWS: usize = 20;
@@ -51,7 +52,7 @@ async fn main() -> Result<()> {
 
     let (weather_res, surf, loadshedding_res, calendar_res, events_res, eb_res, tm_res, todos_res, currency_res, whatson_res, raw_news) = tokio::join!(
         weather::fetch(&client),
-        fetch_surf(&client),
+        fetch_surf(&client, &previous.surf),
         loadshedding::fetch(&client, previous.load_shedding.as_ref().is_some_and(|ls| ls.stage > 0)),
         calendar::fetch(&client),
         events::fetch(&client),
@@ -84,12 +85,29 @@ async fn main() -> Result<()> {
             Err(e) => warn!("ticketmaster feilet: {e:#}"),
         }
         if all.is_empty() {
-            previous.events.clone()
+            // Alle kilder nede: vis forrige liste, men uten passerte events
+            // (ellers henger gamle events igjen i ukevis — skjedde høsten 2026)
+            let cutoff = chrono::Utc::now() - chrono::Duration::hours(12);
+            previous
+                .events
+                .iter()
+                .filter(|e| {
+                    chrono::DateTime::parse_from_rfc3339(&e.start)
+                        .is_ok_and(|dt| dt.with_timezone(&chrono::Utc) >= cutoff)
+                })
+                .cloned()
+                .collect()
         } else {
             all.sort_by(|a, b| a.start.cmp(&b.start));
             all.dedup_by(|a, b| a.url == b.url);
             curate_events(&client, &cache, all, &previous).await
         }
+    };
+
+    let surf_summary = if surf.iter().any(|s| s.analysis.is_some()) {
+        cache.get_meta("surf_summary").or(previous.surf_summary.clone())
+    } else {
+        None
     };
 
     let data = DashboardData {
@@ -125,7 +143,10 @@ async fn main() -> Result<()> {
                 previous.todos
             }
         },
-        surf_summary: cache.get_meta("surf_summary").or(previous.surf_summary.clone()),
+        // Oppsummeringen hører til samme varsel som per-spot-analysene: er de
+        // borte (analysen feilet på nytt varsel), er oppsummeringen også
+        // utdatert — ellers sto «Tuesday 14 Oct» på tavlen i ukevis
+        surf_summary,
         concerts,
         currency: match currency_res {
             Ok(c) => Some(c),
@@ -148,17 +169,47 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
-async fn fetch_surf(client: &reqwest::Client) -> Vec<SurfSpot> {
+async fn fetch_surf(client: &reqwest::Client, previous: &[SurfSpot]) -> Vec<SurfSpot> {
     let results = join_all(
         marine::SPOTS
             .iter()
             .map(|spot| marine::fetch_spot(client, spot)),
     )
     .await;
-    results
-        .into_iter()
-        .filter_map(|r| r.map_err(|e| warn!("surf-spot feilet: {e:#}")).ok())
+    // Open-Meteo-timene er lokal SA-tid uten offset (UTC+2, ingen sommertid)
+    let now_local = (chrono::Utc::now() + chrono::Duration::hours(2))
+        .format("%Y-%m-%dT%H:00")
+        .to_string();
+    marine::SPOTS
+        .iter()
+        .zip(results)
+        .filter_map(|(def, res)| match res {
+            Ok(spot) => Some(spot),
+            Err(e) => {
+                warn!("surf-spot feilet, prøver forrige varsel: {e:#}");
+                reuse_previous_spot(previous, def.name, &now_local)
+            }
+        })
         .collect()
+}
+
+/// Gjenbruk forrige kjørings 48t-varsel for en spot som feilet, så den ikke
+/// forsvinner fra tavlen. Passerte timer kuttes og «nå»-verdiene hentes fra
+/// inneværende time, så ingenting utdatert vises som nåtid.
+fn reuse_previous_spot(previous: &[SurfSpot], name: &str, now_local: &str) -> Option<SurfSpot> {
+    let mut spot = previous.iter().find(|p| p.name == name)?.clone();
+    spot.hourly.retain(|h| h.time.as_str() >= now_local);
+    let now = spot.hourly.first()?.clone();
+    spot.swell_height_m = now.swell_height_m;
+    spot.swell_period_s = now.swell_period_s;
+    spot.swell_direction_deg = now.swell_direction_deg;
+    spot.wind_ms = now.wind_ms;
+    spot.wind_direction_deg = now.wind_direction_deg;
+    spot.rating = now.rating;
+    // attach_surf_analysis gjenoppretter analysen ved uendret varsel-hash;
+    // feiler en ny analyse, skal ikke gammel tekst henge igjen
+    spot.analysis = None;
+    Some(spot)
 }
 
 /// AI-tolkning av surfforholdene, cachet på innholds-hash så Claude bare
@@ -430,4 +481,38 @@ async fn process_news(
             .then(b.published_at.cmp(&a.published_at))
     });
     entries
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hour(time: &str, swell: f64, rating: &str) -> serde_json::Value {
+        serde_json::json!({
+            "time": time, "swell_height_m": swell, "swell_period_s": 10.0,
+            "swell_direction_deg": 220.0, "wind_ms": 3.0, "wind_direction_deg": 120.0,
+            "rating": rating
+        })
+    }
+
+    #[test]
+    fn feilet_spot_gjenbruker_forrige_varsel_fra_naatid() {
+        let prev: SurfSpot = serde_json::from_value(serde_json::json!({
+            "name": "Big Bay", "wave_height_m": 9.9, "swell_height_m": 9.9,
+            "swell_period_s": 9.9, "swell_direction_deg": 0.0, "wind_ms": 9.9,
+            "wind_direction_deg": 0.0, "rating": "poor",
+            "hourly": [
+                hour("2026-12-14T08:00", 0.5, "poor"),
+                hour("2026-12-14T09:00", 1.2, "fair"),
+                hour("2026-12-14T10:00", 1.4, "good"),
+            ]
+        }))
+        .unwrap();
+        let spot = reuse_previous_spot(&[prev.clone()], "Big Bay", "2026-12-14T09:00").unwrap();
+        assert_eq!(spot.hourly.len(), 2, "passerte timer skal kuttes");
+        assert_eq!(spot.swell_height_m, 1.2, "nå-verdier fra inneværende time");
+        assert_eq!(spot.rating, schema::SurfRating::Fair);
+        // Helt utløpt varsel gjenbrukes ikke
+        assert!(reuse_previous_spot(&[prev], "Big Bay", "2026-12-15T00:00").is_none());
+    }
 }

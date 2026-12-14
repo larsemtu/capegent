@@ -67,3 +67,18 @@ jobs:
               --data-binary @data/latest.json \
               "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$CLOUDFLARE_KV_NAMESPACE_ID/values/latest.json"
           fi
+
+  # GitHub skrur av cron-workflows i offentlige repoer etter 60 dager uten
+  # commits — det skjedde 2026-10-29 og frøs tavlen i ~6 uker. Et
+  # forebyggende enable-kall nullstiller telleren uten dummy-commits
+  # (samme mekanisme som liskin/gh-workflow-keepalive, uten tredjepartsaction).
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/collect.yml/enable"
