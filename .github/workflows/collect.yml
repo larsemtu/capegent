@@ -2,8 +2,12 @@ name: collect
 
 on:
   workflow_dispatch:
+  # To ganger i døgnet, ferdig til kl. 06 og 12 Cape Town-tid (UTC+2).
+  # Starter 05:50/11:50: GitHub forsinker planlagte kjøringer, særlig på
+  # hel time, og en kjøring tar ~1-3 min.
+  # Manuell kjøring: Actions-fanen eller `gh workflow run collect.yml`.
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "50 3,9 * * *"
 
 permissions:
   contents: read
@@ -48,6 +52,10 @@ jobs:
       - name: Kjør collector
         run: cargo run --release -p collector
         env:
+          # LLM: rekkefølge = prioritet, feiler én prøves neste. Leverandører
+          # uten nøkkel hoppes over.
+          LLM_PROVIDERS: openai,anthropic
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SEPUSH_TOKEN: ${{ secrets.SEPUSH_TOKEN }}
           CALENDAR_ICS_URL: ${{ secrets.CALENDAR_ICS_URL }}

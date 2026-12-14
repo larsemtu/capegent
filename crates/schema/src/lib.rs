@@ -15,8 +15,10 @@ pub enum Category {
     Event,
     Sports,
     Infrastructure,
-    /// Ukjente kategorier fra Claude (`health`, `agriculture` …) havner her
-    /// i stedet for å felle hele batchen på parse — skjedde sep/okt 2026.
+    // Ukjente kategorier fra LLM-et (`health`, `agriculture` …) havner her
+    // i stedet for å felle hele batchen på parse — skjedde sep/okt 2026.
+    // (Vanlig kommentar, ikke doc: en doc-kommentar får schemars til å
+    // splitte enumet i oneOf.)
     #[serde(other)]
     Other,
 }

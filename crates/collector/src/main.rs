@@ -1,5 +1,5 @@
 //! Orkestrering: hent alle kilder parallelt, dedup mot cache, send nye
-//! artikler til Claude, skriv data/latest.json. Ved feil i én kilde brukes
+//! artikler til LLM-et (OpenAI/Anthropic), skriv data/latest.json. Ved feil i én kilde brukes
 //! forrige kjørings data for den delen — én død feed svarter aldri skjermen.
 
 mod dedup;
@@ -49,11 +49,12 @@ async fn main() -> Result<()> {
         .unwrap_or_default();
 
     let cache = dedup::Cache::open(Path::new(".cache/dedup.redb"))?;
+    let ai = llm::Llm::from_env();
 
     let (weather_res, surf, loadshedding_res, calendar_res, events_res, eb_res, tm_res, todos_res, currency_res, whatson_res, raw_news) = tokio::join!(
         weather::fetch(&client),
         fetch_surf(&client, &previous.surf),
-        loadshedding::fetch(&client, previous.load_shedding.as_ref().is_some_and(|ls| ls.stage > 0)),
+        loadshedding::fetch(&client),
         calendar::fetch(&client),
         events::fetch(&client),
         eventbrite::fetch(&client),
@@ -64,9 +65,9 @@ async fn main() -> Result<()> {
         fetch_news(&client),
     );
 
-    let news = process_news(&client, &cache, raw_news).await;
-    let surf = attach_surf_analysis(&client, &cache, surf, &previous).await;
-    let concerts = extract_concerts_cached(&client, &cache, whatson_res, &previous).await;
+    let news = process_news(&client, &cache, ai.as_ref(), raw_news).await;
+    let surf = attach_surf_analysis(&client, &cache, ai.as_ref(), surf, &previous).await;
+    let concerts = extract_concerts_cached(&client, &cache, ai.as_ref(), whatson_res, &previous).await;
 
     let curated_events = {
         let mut all = match events_res {
@@ -100,7 +101,7 @@ async fn main() -> Result<()> {
         } else {
             all.sort_by(|a, b| a.start.cmp(&b.start));
             all.dedup_by(|a, b| a.url == b.url);
-            curate_events(&client, &cache, all, &previous).await
+            curate_events(&client, &cache, ai.as_ref(), all, &previous).await
         }
     };
 
@@ -212,11 +213,12 @@ fn reuse_previous_spot(previous: &[SurfSpot], name: &str, now_local: &str) -> Op
     Some(spot)
 }
 
-/// AI-tolkning av surfforholdene, cachet på innholds-hash så Claude bare
+/// AI-tolkning av surfforholdene, cachet på innholds-hash så LLM-et bare
 /// kalles når varselet faktisk har endret seg (~4-8 ganger i døgnet).
 async fn attach_surf_analysis(
     client: &reqwest::Client,
     cache: &dedup::Cache,
+    ai: Option<&llm::Llm>,
     mut spots: Vec<SurfSpot>,
     previous: &DashboardData,
 ) -> Vec<SurfSpot> {
@@ -246,10 +248,10 @@ async fn attach_surf_analysis(
         return spots;
     }
 
-    let Some(api_key) = sources::env_nonempty("ANTHROPIC_API_KEY") else {
+    let Some(ai) = ai else {
         return spots;
     };
-    match llm::analyze_surf(client, &api_key, &spots).await {
+    match llm::analyze_surf(client, ai, &spots).await {
         Ok(batch) => {
             for spot in &mut spots {
                 spot.analysis = batch
@@ -300,6 +302,7 @@ async fn fetch_votes(client: &reqwest::Client) -> Vec<(String, String)> {
 async fn curate_events(
     client: &reqwest::Client,
     cache: &dedup::Cache,
+    ai: Option<&llm::Llm>,
     mut events: Vec<schema::EventItem>,
     previous: &DashboardData,
 ) -> Vec<schema::EventItem> {
@@ -307,7 +310,7 @@ async fn curate_events(
     let mut urls: Vec<&str> = events.iter().map(|e| e.url.as_str()).collect();
     urls.sort();
     let vote_sig: String = votes.iter().map(|(t, v)| format!("{t}={v};")).collect();
-    let hash = blake3::hash(format!("curation-v5;{};votes:{}", urls.join(";"), vote_sig).as_bytes())
+    let hash = blake3::hash(format!("curation-v7-en;{};votes:{}", urls.join(";"), vote_sig).as_bytes())
         .to_hex()
         .to_string();
 
@@ -320,10 +323,10 @@ async fn curate_events(
         }
         return events;
     }
-    let Some(api_key) = sources::env_nonempty("ANTHROPIC_API_KEY") else {
+    let Some(ai) = ai else {
         return events;
     };
-    match llm::curate_events(client, &api_key, &events, &votes).await {
+    match llm::curate_events(client, ai, &events, &votes).await {
         Ok(batch) => {
             for e in &mut events {
                 if let Some(c) = batch.items.iter().find(|c| c.url == e.url) {
@@ -341,10 +344,11 @@ async fn curate_events(
 
 /// Konserter fra whatsonincapetown: LLM-strukturering, hash-cachet på
 /// sideinnholdet (siden oppdateres ~ukentlig). Ekstrahert JSON lagres i
-/// meta-cachen så uendret side aldri koster et Claude-kall.
+/// meta-cachen så uendret side aldri koster et LLM-kall.
 async fn extract_concerts_cached(
     client: &reqwest::Client,
     cache: &dedup::Cache,
+    ai: Option<&llm::Llm>,
     whatson_res: anyhow::Result<String>,
     previous: &DashboardData,
 ) -> Vec<schema::Concert> {
@@ -368,10 +372,10 @@ async fn extract_concerts_cached(
         }
         return previous.concerts.clone();
     }
-    let Some(api_key) = sources::env_nonempty("ANTHROPIC_API_KEY") else {
+    let Some(ai) = ai else {
         return previous.concerts.clone();
     };
-    match llm::extract_concerts(client, &api_key, &text).await {
+    match llm::extract_concerts(client, ai, &text).await {
         Ok(batch) => {
             let mut concerts = batch.concerts;
             concerts.sort_by(|a, b| a.start.cmp(&b.start));
@@ -413,6 +417,7 @@ async fn fetch_news(client: &reqwest::Client) -> Vec<RawItem> {
 async fn process_news(
     client: &reqwest::Client,
     cache: &dedup::Cache,
+    ai: Option<&llm::Llm>,
     mut raw: Vec<RawItem>,
 ) -> Vec<NewsEntry> {
     let mut seen = HashSet::new();
@@ -447,10 +452,9 @@ async fn process_news(
         }
     }
 
-    let api_key = sources::env_nonempty("ANTHROPIC_API_KEY");
     for chunk in fresh.chunks(LLM_BATCH) {
-        match &api_key {
-            Some(key) => match llm::summarize(client, key, chunk).await {
+        match ai {
+            Some(ai) => match llm::summarize(client, ai, chunk).await {
                 Ok(processed) => {
                     if let Err(e) = cache.put(&processed) {
                         warn!("cache-skriving feilet: {e:#}");
@@ -459,7 +463,7 @@ async fn process_news(
                 }
                 Err(e) => {
                     // Fallback vises, men caches ikke — prøves igjen neste kjøring
-                    warn!("Claude-kall feilet, viser uoversatt: {e:#}");
+                    warn!("LLM-kall feilet, viser originaltekst: {e:#}");
                     entries.extend(chunk.iter().map(llm::fallback));
                 }
             },
